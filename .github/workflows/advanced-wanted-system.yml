@@ -19,7 +19,7 @@ permissions:
 jobs:
   build:
     name: Build Win32 ASI
-    runs-on: windows-2025-vs2026
+    runs-on: windows-latest
     steps:
       - name: Checkout project
         uses: actions/checkout@v4
@@ -50,8 +50,8 @@ jobs:
           $env:PLUGIN_SDK_DIR = "$env:GITHUB_WORKSPACE\plugin-sdk"
           msbuild "$env:PLUGIN_SDK_DIR\plugin.slnx" /property:Configuration=Release '/property:Platform=Mixed Platforms' /target:plugin_sa /m /verbosity:minimal
           if ($LASTEXITCODE -ne 0) { throw 'Plugin-SDK plugin_sa build failed.' }
-          $lib = Get-ChildItem "$env:PLUGIN_SDK_DIR\output\lib" -Filter 'plugin_sa.lib' -Recurse | Select-Object -First 1
-          if (-not $lib) { throw 'plugin_sa.lib was not produced.' }
+          $lib = Get-ChildItem "$env:PLUGIN_SDK_DIR\output\lib" -Filter 'Plugin.lib' -Recurse | Select-Object -First 1
+          if (-not $lib) { throw 'Plugin.lib was not produced.' }
           "PLUGIN_SDK_LIB=$($lib.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Configure Advanced Wanted System (Win32)
