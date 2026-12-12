@@ -28,3 +28,8 @@ The plugin does not change wanted stars, replace models, or patch the vanilla wa
 Configure CMake with PLUGIN_SDK_ROOT pointing to the SDK checkout and PLUGIN_SDK_LIB pointing to its matching 32-bit plugin_sa.lib. Build the Release configuration. Output: build/Release/AdvancedWantedSystem.asi.
 
 Copy the ASI and AdvancedWantedSystem.ini beside gta_sa.exe. Keep a clean backup of the game directory.
+
+
+## Automated build
+
+The dedicated GitHub Actions workflow `Build Advanced Wanted System (GTA SA 1.0)` builds this module as a 32-bit ASI against a pinned DK22Pac/plugin-sdk revision. Its artifact is named `AdvancedWantedSystem-GTA-SA-1.0-Win32`. This first milestone currently contains wanted-level monitoring and FBI dispatch-state logging; it does not yet spawn FBI units or vehicles in-game.
