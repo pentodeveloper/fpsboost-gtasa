@@ -6,7 +6,6 @@
 
 namespace {
 HMODULE g_module = nullptr;
-HANDLE g_stopEvent = nullptr;
 Logger g_logger;
 WorkerPool g_workers;
 
@@ -19,6 +18,13 @@ std::wstring ModuleDirectory() {
 }
 
 DWORD WINAPI Initialize(void*) {
+    // ASI modules are process-lifetime modules; pinning prevents unsafe unload
+    // while background workers still reference this module's code/data.
+    HMODULE pinned = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+        GET_MODULE_HANDLE_EX_FLAG_PIN,
+        reinterpret_cast<LPCWSTR>(&Initialize), &pinned);
+
     const auto dir = ModuleDirectory();
     const auto ini = dir + L"\\PerformanceOverdrive.ini";
     const auto log = dir + L"\\PerformanceOverdrive.log";
@@ -27,7 +33,6 @@ DWORD WINAPI Initialize(void*) {
     if (!g_workers.Start(config, &g_logger)) {
         g_logger.Write(L"Failed to initialize telemetry workers.");
     }
-    // Keep the module resident; the ASI is expected to live until game exit.
     return 0;
 }
 }
@@ -39,7 +44,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
         HANDLE init = CreateThread(nullptr, 0, Initialize, nullptr, 0, nullptr);
         if (init) CloseHandle(init);
     } else if (reason == DLL_PROCESS_DETACH) {
-        // Signal only: never wait for worker threads while the loader lock is held.
+        // No waits or complex cleanup under the loader lock. The process is exiting.
         g_workers.RequestStop();
     }
     return TRUE;
