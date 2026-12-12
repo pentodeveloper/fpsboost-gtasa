@@ -1,0 +1,71 @@
+name: Build Advanced Wanted System (GTA SA 1.0)
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - "AdvancedWantedSystem/**"
+      - ".github/workflows/advanced-wanted-system.yml"
+  pull_request:
+    branches: [ main ]
+    paths:
+      - "AdvancedWantedSystem/**"
+      - ".github/workflows/advanced-wanted-system.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Win32 ASI
+    runs-on: windows-2025-vs2026
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Checkout pinned Plugin-SDK
+        uses: actions/checkout@v4
+        with:
+          repository: DK22Pac/plugin-sdk
+          ref: 15f15b60bbf74c106e1b496ff92c98764abf4605
+          path: plugin-sdk
+          submodules: recursive
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Generate Plugin-SDK solution
+        shell: pwsh
+        run: |
+          $env:PLUGIN_SDK_DIR = "$env:GITHUB_WORKSPACE\plugin-sdk"
+          $bat = Join-Path $env:PLUGIN_SDK_DIR 'tools\generate\Visual Studio.bat'
+          & $env:ComSpec /c $bat
+          if ($LASTEXITCODE -ne 0) { throw 'Plugin-SDK solution generation failed.' }
+          if (-not (Test-Path "$env:PLUGIN_SDK_DIR\plugin.slnx")) { throw 'plugin.slnx was not generated.' }
+
+      - name: Build 32-bit GTA SA Plugin-SDK library
+        shell: pwsh
+        run: |
+          $env:PLUGIN_SDK_DIR = "$env:GITHUB_WORKSPACE\plugin-sdk"
+          msbuild "$env:PLUGIN_SDK_DIR\plugin.slnx" /property:Configuration=Release '/property:Platform=Mixed Platforms' /target:plugin_sa /m /verbosity:minimal
+          if ($LASTEXITCODE -ne 0) { throw 'Plugin-SDK plugin_sa build failed.' }
+          $lib = Get-ChildItem "$env:PLUGIN_SDK_DIR\output\lib" -Filter 'plugin_sa.lib' -Recurse | Select-Object -First 1
+          if (-not $lib) { throw 'plugin_sa.lib was not produced.' }
+          "PLUGIN_SDK_LIB=$($lib.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Configure Advanced Wanted System (Win32)
+        shell: pwsh
+        run: |
+          cmake -S AdvancedWantedSystem -B AdvancedWantedSystem/build -A Win32 -DPLUGIN_SDK_ROOT="$env:GITHUB_WORKSPACE\plugin-sdk" -DPLUGIN_SDK_LIB="$env:PLUGIN_SDK_LIB"
+          if ($LASTEXITCODE -ne 0) { throw 'CMake configure failed.' }
+
+      - name: Compile AdvancedWantedSystem.asi
+        run: cmake --build AdvancedWantedSystem/build --config Release --parallel
+
+      - name: Upload Advanced Wanted System
+        uses: actions/upload-artifact@v4
+        with:
+          name: AdvancedWantedSystem-GTA-SA-1.0-Win32
+          path: AdvancedWantedSystem/build/Release/AdvancedWantedSystem.asi
+          if-no-files-found: error
