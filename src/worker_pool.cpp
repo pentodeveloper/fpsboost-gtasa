@@ -1,11 +1,8 @@
 #include "worker_pool.h"
 #include <psapi.h>
+#include <cwchar>
 
-WorkerPool::~WorkerPool() {
-    RequestStop();
-    Join();
-    if (stopEvent_) CloseHandle(stopEvent_);
-}
+WorkerPool::~WorkerPool() = default;
 
 bool WorkerPool::Start(const Config& config, Logger* logger) {
     if (started_.exchange(true)) return true;
@@ -44,7 +41,7 @@ void WorkerPool::RequestStop() {
 void WorkerPool::Join() {
     for (unsigned i = 0; i < count_; ++i) {
         if (threads_[i]) {
-            WaitForSingleObject(threads_[i], 5000);
+            WaitForSingleObject(threads_[i], INFINITE);
             CloseHandle(threads_[i]);
             threads_[i] = nullptr;
         }
@@ -65,15 +62,11 @@ DWORD WorkerPool::Run(unsigned index) {
         if (index == 1) SampleProcess();
 
         if (index == 0 && (++cycles % 30 == 0) && logger_) {
-            MEMORYSTATUSEX mem{};
-            mem.dwLength = sizeof(mem);
-            if (GlobalMemoryStatusEx(&mem)) {
-                wchar_t line[160]{};
-                swprintf_s(line, L"RAM available: %llu MB / %llu MB",
-                    telemetry_.availablePhysicalMb.load(),
-                    telemetry_.totalPhysicalMb.load());
-                logger_->Write(line);
-            }
+            wchar_t line[160]{};
+            swprintf_s(line, L"RAM available: %llu MB / %llu MB",
+                telemetry_.availablePhysicalMb.load(),
+                telemetry_.totalPhysicalMb.load());
+            logger_->Write(line);
         }
     }
     return 0;
